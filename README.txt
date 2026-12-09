@@ -2,8 +2,8 @@ Hello Shikalbaha (হ্যালো শিকলবাহা) - static website
 Open index.html in a browser, or upload this whole folder to any static host
 (Netlify, Cloudflare Pages, GitHub Pages, or a normal web server).
 Pages: index, about, gallery, people, history, alert, contact.
-Not yet working: the story form (contact.html) and the alert sign-up box only look
-like forms; connect them to a form service before launch.
+Forms: they send to a Google Sheet once the URL is set in site.js (see setup/FORMS-SETUP.md).
+Until then they stay in preview mode and send nothing.
 Text in [square brackets] is a placeholder waiting for real, verified information.
 
 Before launch: the share/SEO tags, sitemap.xml and robots.txt use the placeholder

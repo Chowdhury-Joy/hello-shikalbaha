@@ -1,3 +1,11 @@
+// Site settings. See setup/FORMS-SETUP.md.
+window.HS_CONFIG = window.HS_CONFIG || {
+  // Google Apps Script web app URL (ends in /exec). Empty = forms stay in preview mode.
+  formEndpoint: '',
+  // Team WhatsApp number, international format, e.g. '8801711223344'. Empty = button hidden.
+  whatsappNumber: ''
+};
+
 (function () {
   // Close mobile menu on outside click or Escape
   var menu = document.querySelector('details.mn');
@@ -64,26 +72,133 @@
     });
   });
 
-  // Preview/demo handling for static forms until a backend (e.g. Formspree/Netlify) is wired
-  document.querySelectorAll('form[data-demo-form]').forEach(function (form) {
+  // ---- Forms: send to the Google Sheet (setup/FORMS-SETUP.md) ----
+  var BN_DIGITS = /[০-৯]/g;
+  function asciiDigits(s) {
+    return String(s).replace(BN_DIGITS, function (d) { return String(d.charCodeAt(0) - 0x09E6); });
+  }
+  function stripPhone(s) { return asciiDigits(s).trim().replace(/[\s\-().]/g, ''); }
+
+  // Bangladeshi mobile -> 01XXXXXXXXX, or null. Accepts Bangla digits, spaces, dashes, +880 / 880.
+  function bdMobile(s) {
+    var d = stripPhone(s).replace(/^(\+|00)?880/, '0');
+    return /^01[3-9]\d{8}$/.test(d) ? d : null;
+  }
+
+  // Email, Bangladeshi mobile, or an international number (people abroad). Null if none fits.
+  function contactValue(s) {
+    var t = String(s).trim();
+    if (t.indexOf('@') !== -1) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? t : null;
+    var bd = bdMobile(t);
+    if (bd) return bd;
+    var d = stripPhone(t);
+    return /^(\+|00)\d{8,15}$/.test(d) ? '+' + d.replace(/^(\+|00)/, '') : null;
+  }
+
+  var MSG = {
+    phone: 'সঠিক মোবাইল নম্বর দিন, যেমন ০১৭১১-২২৩৩৪৪',
+    contact: 'সঠিক ইমেইল বা হোয়াটসঅ্যাপ নম্বর দিন',
+    sending: 'পাঠানো হচ্ছে…',
+    duplicate: 'এই নম্বরটি আগেই তালিকায় আছে। ধন্যবাদ!',
+    failed: 'পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
+    preview: 'ফর্মটি এখন প্রিভিউ মোডে আছে, তাই কিছু পাঠানো হয়নি। শীঘ্রই চালু হবে।'
+  };
+
+  function showMsg(form, text, ok) {
+    var msg = form.nextElementSibling;
+    if (!msg || !msg.classList.contains('form-msg')) {
+      msg = document.createElement('p');
+      msg.setAttribute('role', 'status');
+      form.parentNode.insertBefore(msg, form.nextSibling);
+    }
+    msg.className = 'form-msg ' + (ok ? 'ok' : 'err');
+    msg.textContent = text;
+  }
+
+  // Checks and cleans one field; shows the browser's own error bubble if it is wrong.
+  function checkField(input, clean, message) {
+    if (!input) return '';
+    var v = clean(input.value);
+    if (v === null) {
+      input.setCustomValidity(message);
+      input.reportValidity();
+      input.addEventListener('input', function reset() {
+        input.setCustomValidity('');
+        input.removeEventListener('input', reset);
+      });
+      return null;
+    }
+    return v;
+  }
+
+  document.querySelectorAll('form[data-form]').forEach(function (form) {
+    var kind = form.getAttribute('data-form');
+    var button = form.querySelector('button[type="submit"]');
+
     form.addEventListener('submit', function (e) {
-      if (form.getAttribute('action') && form.getAttribute('action') !== '#') return;
       e.preventDefault();
-      if (!form.checkValidity()) {
-        form.reportValidity();
-        return;
-      }
-      var msg = form.querySelector('.form-msg');
-      if (!msg) {
-        msg = document.createElement('p');
-        msg.className = 'form-msg ok';
-        msg.setAttribute('role', 'status');
-        form.appendChild(msg);
+      if (button.getAttribute('aria-busy') === 'true') return;
+      if (!form.checkValidity()) { form.reportValidity(); return; }
+
+      var data = new URLSearchParams();
+      data.set('form', kind);
+      data.set('page', location.pathname);
+      var hp = form.querySelector('[name="website"]');
+      if (hp && hp.value) data.set('website', hp.value);
+
+      if (kind === 'alert-signup') {
+        var phone = checkField(form.querySelector('[name="phone"]'), bdMobile, MSG.phone);
+        if (phone === null) return;
+        data.set('phone', phone);
       } else {
-        msg.className = 'form-msg ok';
+        var contact = checkField(form.querySelector('[name="contact"]'), contactValue, MSG.contact);
+        if (contact === null) return;
+        data.set('contact', contact);
+        ['name', 'message'].forEach(function (n) {
+          var f = form.querySelector('[name="' + n + '"]');
+          if (f) data.set(n, f.value.trim());
+        });
       }
-      msg.textContent = form.getAttribute('data-demo-msg') || 'ধন্যবাদ! ফর্মটি এখন প্রিভিউ মোডে আছে—চালুর আগে ফর্ম সার্ভিস যুক্ত করা হবে।';
-      form.reset();
+
+      var endpoint = (window.HS_CONFIG || {}).formEndpoint;
+      if (!endpoint) { showMsg(form, MSG.preview, false); return; }
+
+      var label = button.textContent;
+      button.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      button.textContent = MSG.sending;
+
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+
+      fetch(endpoint, { method: 'POST', body: data, signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res && res.ok) {
+            showMsg(form, res.duplicate ? MSG.duplicate : form.getAttribute('data-ok-msg'), true);
+            form.reset();
+          } else {
+            showMsg(form, res && res.error === 'invalid-phone' ? MSG.phone : MSG.failed, false);
+          }
+        })
+        .catch(function () { showMsg(form, MSG.failed, false); })
+        .then(function () {
+          if (timer) clearTimeout(timer);
+          button.removeAttribute('aria-busy');
+          button.disabled = false;
+          button.textContent = label;
+        });
     });
   });
+
+  // ---- WhatsApp option: shown only once a number is set in HS_CONFIG ----
+  var wa = String((window.HS_CONFIG || {}).whatsappNumber || '').replace(/\D/g, '');
+  if (wa) {
+    var waText = 'হ্যালো শিকলবাহা, আমি একটি গল্প বা ছবি পাঠাতে চাই।';
+    document.querySelectorAll('[data-wa]').forEach(function (box) {
+      var link = box.querySelector('[data-wa-link]');
+      if (link) link.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(waText);
+      box.hidden = false;
+    });
+  }
 })();

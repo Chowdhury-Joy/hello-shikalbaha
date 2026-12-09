@@ -261,3 +261,11 @@ html{scroll-snap-type:y proximity}
 /* .step sets its own colours; let the colour classes win inside steps, as the inline styles did */
 .step .no.c-gold{color:var(--gold)}
 .step p.c-ice{color:#DDE6F3}
+/* ---- Forms: spam trap, status messages, privacy note, WhatsApp option ---- */
+.hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.form-msg.err{color:#8A1C0F;background:#FCE8E6;display:inline-block;padding:8px 16px;border-radius:12px}
+.p7 .form-msg.err{color:#fff;background:rgba(16,24,32,.55)}
+.form-note{margin-top:10px;font-size:15px;opacity:.9}
+.wa-alt{margin-top:22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wa-alt[hidden]{display:none}
+button[aria-busy="true"]{opacity:.7;cursor:progress}
