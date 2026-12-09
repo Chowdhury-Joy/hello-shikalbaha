@@ -25,11 +25,36 @@ window.HS_CONFIG = window.HS_CONFIG || {
   }
 
   // Respect prefers-reduced-motion for autoplaying background videos
+  // (decorative [data-ambient] videos just stay on their poster frame, without controls)
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.querySelectorAll('video[autoplay]').forEach(function (v) {
       v.pause();
       v.removeAttribute('autoplay');
-      v.setAttribute('controls', '');
+      if (!v.hasAttribute('data-ambient')) v.setAttribute('controls', '');
+    });
+  }
+  // Home title video: a fractional box width leaves a faint seam at the right edge
+  // of the blended group, so snap the box to whole pixels (again on resize / font load)
+  var vt = document.querySelector('.vt');
+  if (vt) {
+    var snapVt = function () {
+      vt.style.width = vt.style.height = '';
+      var r = vt.getBoundingClientRect();
+      vt.style.width = Math.ceil(r.width) + 'px';
+      vt.style.height = Math.ceil(r.height) + 'px';
+    };
+    snapVt();
+    window.addEventListener('resize', snapVt);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(snapVt);
+  }
+
+  // Data saver on: don't download decorative videos, keep the poster frame
+  if (navigator.connection && navigator.connection.saveData) {
+    document.querySelectorAll('video[data-ambient]').forEach(function (v) {
+      v.pause();
+      v.removeAttribute('autoplay');
+      v.querySelectorAll('source').forEach(function (s) { s.remove(); });
+      v.load();
     });
   }
 

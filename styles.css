@@ -280,3 +280,15 @@ button[aria-busy="true"]{opacity:.7;cursor:progress}
 .band video[controls]~.band-t{padding-bottom:clamp(90px,10vw,120px)}
 .wide-pic{width:100%;height:clamp(220px,40vw,460px);object-fit:cover;border-radius:16px;margin-top:clamp(26px,4vw,44px)}
 .m0{margin:0}
+
+/* Home title: drone montage plays inside the letters (2026-12-09).
+   The h1 is black text on white, screened over the video (white stays white, the letters show the video);
+   the isolated group is then multiplied onto the cream page, so white becomes exactly cream.
+   Browsers without blend modes keep the field photo clipped to the text (.giant above). */
+.vt{display:inline-block;vertical-align:top;position:relative}
+.vt-v{display:none}
+@supports (mix-blend-mode:screen){
+  .vt{isolation:isolate;mix-blend-mode:multiply}
+  .vt-v{display:block;position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:cover;background:var(--navy)}
+  .vt .giant{position:relative;display:block;background:#fff;-webkit-background-clip:border-box;background-clip:border-box;color:#000;-webkit-text-fill-color:#000;mix-blend-mode:screen;padding:.06em .04em}
+}
