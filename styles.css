@@ -378,3 +378,10 @@ html{scroll-padding-top:84px}
 
 /* Footer: no lift. Safari counts its 110px start offset as page height and leaves a strip below it */
 footer.page{animation:none}
+
+/* Phones: title on two lines (শিকল / বাহা), much larger, so more of the photo shows */
+.mbr{display:none}
+@media (max-width:700px){
+  .mbr{display:inline}
+  .p1 .giant{font-size:min(43vw,300px);line-height:.98}
+}
