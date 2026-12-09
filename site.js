@@ -33,6 +33,14 @@ window.HS_CONFIG = window.HS_CONFIG || {
       if (!v.hasAttribute('data-ambient')) v.setAttribute('controls', '');
     });
   }
+  // Header: compact frosted bar once the page is scrolled
+  var navBar = document.querySelector('.nav');
+  if (navBar) {
+    var setStuck = function () { navBar.classList.toggle('stuck', window.scrollY > 30); };
+    window.addEventListener('scroll', setStuck, { passive: true });
+    setStuck();
+  }
+
   // Home title video: a fractional box width leaves a faint seam at the right edge
   // of the blended group, so snap the box to whole pixels (again on resize / font load)
   var vt = document.querySelector('.vt');

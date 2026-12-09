@@ -292,3 +292,89 @@ button[aria-busy="true"]{opacity:.7;cursor:progress}
   .vt-v{display:block;position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:cover;background:var(--navy)}
   .vt .giant{position:relative;display:block;background:#fff;-webkit-background-clip:border-box;background-clip:border-box;color:#000;-webkit-text-fill-color:#000;mix-blend-mode:screen;padding:.06em .04em}
 }
+/* Home title: slow zoom-out on the field photo inside the letters (replaces the video) */
+@supports (mix-blend-mode:screen){
+  .vt-clip{overflow:hidden}
+  .vt-zoom{display:block;width:100%;height:100%;object-fit:cover;transform-origin:54% 18%;animation:vtZoom 10s ease-in-out infinite alternate;will-change:transform}
+}
+@keyframes vtZoom{from{transform:scale(1.45)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.vt-zoom{animation:none}}
+
+/* ===== Motion batch 1 (2026-12-09) ===== */
+
+/* 1. Title entrance: the word wipes in left to right while rising, then tagline and buttons follow */
+.p1 .vt{animation:vtIn 1.2s cubic-bezier(.2,.8,.2,1) .1s both}
+@keyframes vtIn{from{clip-path:inset(0 100% 0 0);transform:translateY(28px)}to{clip-path:inset(-20%);transform:none}}
+.p1 .lead{animation:fadeUp .8s cubic-bezier(.2,.8,.2,1) .7s both}
+.p1 .row{animation:fadeUp .8s cubic-bezier(.2,.8,.2,1) .9s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* 2. Smooth page-to-page transitions (browsers without support just switch pages) */
+@view-transition{navigation:auto}
+.nav{view-transition-name:site-nav}
+::view-transition-old(root){animation:vtOld .22s ease both}
+::view-transition-new(root){animation:vtNew .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vtOld{to{opacity:0}}
+@keyframes vtNew{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){
+  @view-transition{navigation:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
+
+/* 3. Header stays pinned; once scrolled it turns compact and frosted */
+html{scroll-padding-top:84px}
+.nav{position:fixed;transition:background-color .3s ease,box-shadow .3s ease}
+.navin{transition:height .3s ease}
+.logo{transition:width .3s ease,height .3s ease}
+.nav.stuck{background:rgba(242,241,234,.86);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);box-shadow:0 1px 0 rgba(16,24,32,.08),0 8px 24px -16px rgba(16,24,32,.25)}
+.nav.stuck .navin{height:64px}
+.nav.stuck .logo{width:44px;height:44px}
+
+/* 4. Gallery: photos zoom gently inside their frame, caption title nudges */
+.gz{overflow:hidden;border-radius:16px}
+.gz img{display:block;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.gg figcaption b{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){
+  .gg figure:hover .gz img{transform:scale(1.06)}
+  .gg figure:hover figcaption b{transform:translateX(6px)}
+}
+
+/* ===== Motion batch 2 (2026-12-09) ===== */
+
+/* 5. History timeline: a line draws down beside the years as you scroll;
+   each row has its own segment that fills while the row crosses a line 60% down the screen,
+   so the segments join into one line that follows the reader. Dot and year arrive with it. */
+.tl{--tlpad:clamp(30px,5vw,56px);--tlx:9px;position:relative;padding-left:var(--tlpad)}
+.tl::before{content:"";position:absolute;left:var(--tlx);top:0;bottom:0;width:3px;border-radius:3px;background:rgba(11,42,87,.12)}
+.tr{position:relative}
+.tr::before{content:"";position:absolute;left:calc(var(--tlx) - var(--tlpad));top:0;bottom:0;width:3px;background:var(--alert);transform-origin:top}
+.tr:first-child::before{border-radius:3px 3px 0 0}
+.tr:last-child::before{border-radius:0 0 3px 3px}
+.tr::after{content:"";position:absolute;left:calc(var(--tlx) - var(--tlpad) - 6px);top:calc(clamp(20px,3vw,34px) + clamp(64px,10vw,128px)*.42);width:15px;height:15px;border-radius:50%;background:var(--alert);box-shadow:0 0 0 5px var(--cream)}
+@supports (animation-timeline: view()){
+  .tr::before{animation:tlDraw linear both;animation-timeline:view(block 0% 40%);animation-range:entry 0% entry 100%}
+  .tr::after{animation:tlDot linear both;animation-timeline:view(block 0% 40%);animation-range:entry 0% entry 18%}
+  .tr .yr{animation:tlYear linear both;animation-timeline:view(block 0% 40%);animation-range:entry 0% entry 30%}
+  .tr p{animation:tlText linear both;animation-timeline:view(block 0% 40%);animation-range:entry 8% entry 45%}
+}
+@keyframes tlDraw{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tlDot{from{transform:scale(0)}70%{transform:scale(1.35)}to{transform:scale(1)}}
+@keyframes tlYear{from{opacity:.12;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes tlText{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* 6. Home river section: video zooms out and drifts while it passes; text slides in from the left */
+@supports (animation-timeline: view()){
+  .band{view-timeline:--band block}
+  .band-v{animation:bandDrift linear both;animation-timeline:--band;animation-range:cover 0% cover 100%}
+  .band-t .kick,.band-t .h2,.band-t .band-p,.band-t .row{animation:bandIn linear both;animation-timeline:--band}
+  .band-t .kick{animation-range:entry 30% cover 42%}
+  .band-t .h2{animation-range:entry 35% cover 46%}
+  .band-t .band-p{animation-range:entry 45% cover 50%}
+  .band-t .row{animation-range:entry 55% cover 54%}
+}
+@keyframes bandDrift{from{transform:scale(1.22) translateY(-3%)}to{transform:scale(1.07) translateY(3%)}}
+@keyframes bandIn{from{opacity:0;transform:translateX(-70px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tr::before,.tr::after{animation:none !important}}
+
+/* Footer: no lift. Safari counts its 110px start offset as page height and leaves a strip below it */
+footer.page{animation:none}
