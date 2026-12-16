@@ -5,12 +5,20 @@
  * Tabs (created automatically on first use):
  *   Alert sign-ups : Time | Phone | Page
  *   Stories        : Time | Form | Name | Contact | Message | Page
+ *   Problems       : ID | Time | Name | Contact | Place | Problem | Status | Page
+ *
+ * Problem photos live in a Drive folder named FOLDER_NAME. The "before" photo is saved
+ * as P-0001-before.jpg. When a problem is fixed, the admin drops the "after" photo into
+ * the same folder named P-0001-after.jpg: the website then shows before/after.
  */
 
 var TABS = {
   alert: { name: 'Alert sign-ups', headers: ['Time', 'Phone', 'Page'] },
-  story: { name: 'Stories', headers: ['Time', 'Form', 'Name', 'Contact', 'Message', 'Page'] }
+  story: { name: 'Stories', headers: ['Time', 'Form', 'Name', 'Contact', 'Message', 'Page'] },
+  problem: { name: 'Problems', headers: ['ID', 'Time', 'Name', 'Contact', 'Place', 'Problem', 'Status', 'Page'] }
 };
+var FOLDER_NAME = 'Hello Shikalbaha problems';
+var MAX_IMAGE = 4000000; // longest photo kept (base64 characters)
 var MAX_LEN = 5000; // longest value kept from any field
 
 function doPost(e) {
@@ -24,6 +32,7 @@ function doPost(e) {
     lock.waitLock(20000);
     if (form === 'alert-signup') return saveAlert_(p);
     if (form === 'story-quick' || form === 'story') return saveStory_(p, form);
+    if (form === 'problem') return saveProblem_(p);
     return reply_({ ok: false, error: 'unknown-form' });
   } catch (err) {
     return reply_({ ok: false, error: 'server' });
@@ -33,8 +42,59 @@ function doPost(e) {
 }
 
 // Lets you open the web app URL in a browser to check it is deployed.
-function doGet() {
+// ?action=problems returns the fixed problems (those with an "after" photo) for the website.
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'problems') return listProblems_();
   return reply_({ ok: true, service: 'hello-shikalbaha-forms' });
+}
+
+function folder_() {
+  var it = DriveApp.getFoldersByName(FOLDER_NAME);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function saveProblem_(p) {
+  var place = clean_(p.place), msg = clean_(p.message), contact = clean_(p.contact);
+  if (!msg || !contact) return reply_({ ok: false, error: 'missing-fields' });
+  var img = String(p.image || '');
+  var m = img.match(/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/);
+  if (!m || img.length > MAX_IMAGE) return reply_({ ok: false, error: 'bad-image' });
+  var sheet = tab_(TABS.problem);
+  var id = 'P-' + ('0000' + sheet.getLastRow()).slice(-4); // header row makes the first one 0001
+  var blob = Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/jpeg', id + '-before.jpg');
+  var file = folder_().createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  sheet.appendRow(asText_([id, now_(), clean_(p.name), contact, place, msg, 'new', clean_(p.page)]));
+  return reply_({ ok: true, id: id });
+}
+
+function fileId_(folder, name) {
+  var it = folder.getFilesByName(name);
+  if (!it.hasNext()) return '';
+  var f = it.next();
+  if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) {
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  }
+  return f.getId();
+}
+
+function listProblems_() {
+  var sheet = tab_(TABS.problem), last = sheet.getLastRow(), out = [];
+  if (last > 1) {
+    var folder = folder_();
+    var rows = sheet.getRange(2, 1, last - 1, 8).getDisplayValues();
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var r = rows[i], id = r[0].replace(/^'/, '');
+      if (String(r[6]).toLowerCase() === 'hide') continue; // admin can hide a row
+      var after = fileId_(folder, id + '-after.jpg');
+      if (!after) continue;
+      var before = fileId_(folder, id + '-before.jpg');
+      if (!before) continue;
+      out.push({ id: id, place: r[4], problem: r[5], before: before, after: after });
+      if (out.length >= 30) break;
+    }
+  }
+  return reply_({ ok: true, items: out });
 }
 
 function saveAlert_(p) {

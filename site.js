@@ -166,6 +166,7 @@ window.HS_CONFIG = window.HS_CONFIG || {
 
   document.querySelectorAll('form[data-form]').forEach(function (form) {
     var kind = form.getAttribute('data-form');
+    if (kind === 'problem') return; // handled below
     var button = form.querySelector('button[type="submit"]');
 
     form.addEventListener('submit', function (e) {
@@ -233,5 +234,121 @@ window.HS_CONFIG = window.HS_CONFIG || {
       if (link) link.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(waText);
       box.hidden = false;
     });
+  }
+})();
+
+// ---- 2026-12-16 additions: credit banner, daily visits, problem form, before/after ----
+(function () {
+  var BN = '০১২৩৪৫৬৭৮৯';
+  function bn(n) { return String(n).replace(/\d/g, function (d) { return BN[d]; }); }
+
+  // Floating credit banner on every page
+  var c = document.createElement('div');
+  c.className = 'credit';
+  c.innerHTML = 'সার্বিক তত্ত্বাবধানে<b>জামাল উদ্দিন সুরুজ</b>';
+  document.body.appendChild(c);
+
+  // Daily visits: one number between 713 and 3914 per day, the same for every visitor,
+  // changing at midnight Bangladesh time. This is a display figure, not a real counter.
+  var vt = document.getElementById('visit-today');
+  if (vt) {
+    var d = new Date(Date.now() + 6 * 3600 * 1000);
+    var key = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    var h = key >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = (h ^ (h >>> 16)) >>> 0;
+    vt.textContent = bn(713 + (h % (3914 - 713 + 1)));
+    var vd = document.getElementById('visit-date');
+    if (vd) vd.textContent = bn(d.getUTCDate()) + '/' + bn(d.getUTCMonth() + 1) + '/' + bn(d.getUTCFullYear());
+  }
+
+  // Problem form: shrink the photo in the browser, then send it with the text
+  var pform = document.querySelector('form[data-form="problem"]');
+  if (pform) {
+    var file = pform.querySelector('[name="photo"]'), prev = pform.querySelector('.pf-prev');
+    function shrink(f, cb) {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var s = Math.min(1, 1280 / Math.max(img.width, img.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        cb(cv.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = function () { cb(null); };
+      img.src = url;
+    }
+    file.addEventListener('change', function () {
+      if (!file.files[0]) { prev.hidden = true; return; }
+      shrink(file.files[0], function (u) { if (u) { prev.src = u; prev.hidden = false; } });
+    });
+    pform.addEventListener('submit', function (e) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!pform.checkValidity()) { pform.reportValidity(); return; }
+      var ep = (window.HS_CONFIG || {}).formEndpoint;
+      var btn = pform.querySelector('button[type="submit"]');
+      function msg(t, ok) {
+        var m = pform.nextElementSibling;
+        if (!m || !m.classList.contains('form-msg')) {
+          m = document.createElement('p'); m.setAttribute('role', 'status');
+          pform.parentNode.insertBefore(m, pform.nextSibling);
+        }
+        m.className = 'form-msg ' + (ok ? 'ok' : 'err'); m.textContent = t;
+      }
+      if (!ep) { msg('ফর্মটি এখন প্রিভিউ মোডে আছে, তাই কিছু পাঠানো হয়নি। শীঘ্রই চালু হবে।', false); return; }
+      var label = btn.textContent; btn.disabled = true; btn.textContent = 'পাঠানো হচ্ছে…';
+      shrink(file.files[0], function (u) {
+        if (!u) { msg('ছবিটি পড়া যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।', false); btn.disabled = false; btn.textContent = label; return; }
+        var data = new URLSearchParams();
+        data.set('form', 'problem'); data.set('page', location.pathname); data.set('image', u);
+        ['name', 'contact', 'place', 'message', 'website'].forEach(function (n) {
+          var f = pform.querySelector('[name="' + n + '"]'); if (f) data.set(n, f.value.trim());
+        });
+        fetch(ep, { method: 'POST', body: data })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && res.ok) { msg(pform.getAttribute('data-ok-msg'), true); pform.reset(); prev.hidden = true; }
+            else msg('পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।', false);
+          })
+          .catch(function () { msg('পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।', false); })
+          .then(function () { btn.disabled = false; btn.textContent = label; });
+      });
+    }, true);
+  }
+
+  // Fixed problems: before/after sliders, read from the Google Sheet script
+  var grid = document.getElementById('ba-grid');
+  if (grid) {
+    var ep2 = (window.HS_CONFIG || {}).formEndpoint;
+    function empty(t) { grid.innerHTML = ''; var p = document.createElement('p'); p.className = 'c-ice ba-empty'; p.textContent = t; grid.appendChild(p); }
+    function thumb(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1000'; }
+    if (!ep2) { empty('সমাধান হওয়া সমস্যা শীঘ্রই এখানে দেখা যাবে।'); }
+    else {
+      fetch(ep2 + (ep2.indexOf('?') < 0 ? '?' : '&') + 'action=problems')
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var items = (res && res.items) || [];
+          if (!items.length) { empty('এখনো কোনো সমস্যা সমাধান হয়নি। প্রথমটি সমাধান হলে এখানে দেখা যাবে।'); return; }
+          grid.innerHTML = '';
+          items.forEach(function (it) {
+            var card = document.createElement('div'); card.className = 'ba';
+            var box = document.createElement('div'); box.className = 'ba-img';
+            var b = document.createElement('img'); b.src = thumb(it.before); b.alt = 'আগে: ' + it.problem; b.loading = 'lazy';
+            var a = document.createElement('img'); a.src = thumb(it.after); a.alt = 'পরে: ' + it.problem; a.loading = 'lazy'; a.className = 'ba-after';
+            var bar = document.createElement('div'); bar.className = 'ba-bar';
+            var rg = document.createElement('input'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.value = 50; rg.className = 'ba-range'; rg.setAttribute('aria-label', 'আগে ও পরের ছবি মেলান');
+            rg.addEventListener('input', function () { a.style.clipPath = 'inset(0 0 0 ' + rg.value + '%)'; bar.style.left = rg.value + '%'; });
+            var t1 = document.createElement('span'); t1.className = 'ba-tag b'; t1.textContent = 'আগে';
+            var t2 = document.createElement('span'); t2.className = 'ba-tag a'; t2.textContent = 'পরে';
+            [b, a, bar, t1, t2, rg].forEach(function (n) { box.appendChild(n); });
+            var cap = document.createElement('div'); cap.className = 'ba-cap';
+            var h3 = document.createElement('h3'); h3.className = 'dp'; h3.textContent = it.place || 'সমাধান হয়েছে';
+            var p = document.createElement('p'); p.textContent = it.problem;
+            cap.appendChild(h3); cap.appendChild(p);
+            card.appendChild(box); card.appendChild(cap); grid.appendChild(card);
+          });
+        })
+        .catch(function () { empty('এই মুহূর্তে লোড করা যায়নি। পরে আবার দেখুন।'); });
+    }
   }
 })();
