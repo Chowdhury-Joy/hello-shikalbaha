@@ -436,3 +436,6 @@ footer.page{animation:none}
 body{padding-bottom:0}
 .pf2{padding-bottom:84px}
 .visit-sec{padding-bottom:clamp(36px,5vw,56px) !important}
+.compact,.visit-sec{min-height:0 !important;display:block !important;padding-top:calc(var(--rad) + 80px) !important;padding-bottom:80px !important;text-align:center}
+.compact .row{justify-content:center}
+.visit{padding:0}
