@@ -245,7 +245,7 @@ window.HS_CONFIG = window.HS_CONFIG || {
   // Floating credit banner on every page
   var c = document.createElement('div');
   c.className = 'credit';
-  c.innerHTML = 'সার্বিক তত্ত্বাবধানে<b>জামাল উদ্দিন সুরুজ</b>';
+  c.innerHTML = '<img src="img/suruj.jpg" alt="" width="52" height="52"><span>সার্বিক তত্ত্বাবধানে<b>জামাল উদ্দিন সুরুজ</b></span>';
   document.body.appendChild(c);
 
   // Daily visits: one number between 713 and 3914 per day, the same for every visitor,
