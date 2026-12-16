@@ -435,3 +435,4 @@ footer.page{animation:none}
 @keyframes credfloat{50%{transform:translateY(-4px)}}
 body{padding-bottom:0}
 .pf2{padding-bottom:84px}
+.visit-sec{padding-bottom:clamp(36px,5vw,56px) !important}
