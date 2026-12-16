@@ -439,3 +439,11 @@ body{padding-bottom:0}
 .compact,.visit-sec{min-height:0 !important;display:block !important;padding-top:calc(var(--rad) + 80px) !important;padding-bottom:80px !important;text-align:center}
 .compact .row{justify-content:center}
 .visit{padding:0}
+/* shorter strips */
+.compact,.visit-sec{padding-top:calc(var(--rad) + 36px) !important;padding-bottom:36px !important}
+.compact .h2{font-size:clamp(30px,4vw,44px)}
+.compact .intro-c{margin-top:6px;font-size:clamp(16px,1.6vw,18px);max-width:none}
+.compact .row{margin-top:16px !important}
+.visit .lbl{font-size:15px}
+.visit-n{font-size:clamp(32px,4.5vw,48px);margin-top:0;line-height:1.1}
+.visit-d{font-size:14px;margin-top:2px}
