@@ -447,3 +447,8 @@ body{padding-bottom:0}
 .visit .lbl{font-size:15px}
 .visit-n{font-size:clamp(32px,4.5vw,48px);margin-top:0;line-height:1.1}
 .visit-d{font-size:14px;margin-top:2px}
+/* problems section: full screen height, centered */
+.compact{min-height:100vh !important;min-height:100svh !important;display:flex !important;flex-direction:column;justify-content:center;padding-top:var(--rad) !important;padding-bottom:var(--rad) !important}
+.compact .h2{font-size:clamp(44px,7.4vw,88px)}
+.compact .intro-c{font-size:inherit;margin-top:8px}
+.compact .row{margin-top:28px !important}
