@@ -1,2 +1,9 @@
-.claude/
+/config/config.php
+/storage/*
+!/storage/.htaccess
+!/storage/uploads/
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+/tools/admin-css/node_modules/
 .DS_Store
+.claude/
