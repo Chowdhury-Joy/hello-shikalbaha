@@ -3,7 +3,7 @@ $max = max(1, ...array_map(fn($d) => (int) $d['v'], $days ?: [['v' => 1]])); ?>
 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
   <a href="/admin/problems?status=new" class="card"><section><p class="text-sm text-muted-foreground">New problems</p><p class="text-3xl font-semibold"><?= $counts['problems_new'] ?></p><p class="text-xs text-muted-foreground"><?= $counts['problems_open'] ?> open, <?= $counts['problems_fixed'] ?> fixed</p></section></a>
   <a href="/admin/stories" class="card"><section><p class="text-sm text-muted-foreground">New stories</p><p class="text-3xl font-semibold"><?= $counts['stories_new'] ?></p><p class="text-xs text-muted-foreground">From the contact and home page forms</p></section></a>
-  <a href="/admin/alerts" class="card"><section><p class="text-sm text-muted-foreground">Alert sign-ups</p><p class="text-3xl font-semibold"><?= $counts['alerts'] ?></p><p class="text-xs text-muted-foreground">Phone numbers on the list</p></section></a>
+  <?php if (can('alerts')): ?><a href="/admin/alerts" class="card"><section><p class="text-sm text-muted-foreground">Alert sign-ups</p><p class="text-3xl font-semibold"><?= $counts['alerts'] ?></p><p class="text-xs text-muted-foreground">Phone numbers on the list</p></section></a><?php endif; ?>
   <div class="card"><section><p class="text-sm text-muted-foreground">Real page views today</p><p class="text-3xl font-semibold"><?= $counts['views_today'] ?></p><p class="text-xs text-muted-foreground"><?= $counts['views_7d'] ?> in the last 7 days</p></section></div>
 </div>
 

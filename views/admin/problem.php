@@ -33,9 +33,9 @@ $v = substr(md5((string) $p['updated_at']), 0, 8); ?>
         <div class="grid gap-2"><label class="label" for="admin_note">Private note</label><textarea class="textarea" id="admin_note" name="admin_note" rows="3"><?= e($p['admin_note']) ?></textarea></div>
         <button class="btn" type="submit">Save</button>
       </form>
-      <form method="post" action="/admin/problems/<?= (int) $p['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this problem and its photos for good?')">
+<?php if (can('delete')): ?>      <form method="post" action="/admin/problems/<?= (int) $p['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this problem and its photos for good?')">
         <?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete problem</button>
-      </form>
+      </form><?php endif; ?>
     </section>
   </div>
 </div>

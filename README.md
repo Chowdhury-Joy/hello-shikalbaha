@@ -13,6 +13,7 @@ The public pages are the same as the earlier static version of this repo, now se
   - problem reports with a photo
 - **Problems gallery** (`/problems.html`): a report shows publicly only after an admin marks it fixed, adds an after photo, writes the public text and ticks "show on website".
 - **Admin** at `/admin` (Basecoat UI): dashboard with page views, problems, stories, alert sign-ups (CSV export), mosques with their খতিব/ইমাম, schools, people, site settings (contact email and phone, Facebook link, WhatsApp number, credit banner), admins and password change.
+- **Admin roles**: the account made at `/admin/setup` is a **super-admin** (everything). **Client admins** can do everything except add or change super-admins and client admins; they manage editors. **Editors** edit content and problems only: no deleting, no alert phone numbers, no settings, no admins. Nobody can change or switch off their own account, and one active super-admin always remains.
 
 ## Layout
 

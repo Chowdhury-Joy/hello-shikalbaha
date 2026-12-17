@@ -27,7 +27,7 @@ while (count($rows) < 3) { $rows[] = ['role' => '', 'name' => '', 'phone' => '',
       <div><button class="btn" type="submit">Save mosque</button></div>
     </form>
     <?php if ($m['id']): ?>
-    <form method="post" action="/admin/mosques/<?= (int) $m['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this mosque?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete mosque</button></form>
+<?php if (can('delete')): ?>    <form method="post" action="/admin/mosques/<?= (int) $m['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this mosque?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete mosque</button></form><?php endif; ?>
     <?php endif; ?>
   </section>
 </div>

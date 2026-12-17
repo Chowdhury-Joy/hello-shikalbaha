@@ -16,6 +16,6 @@
     <div><button class="btn" type="submit">Save school</button></div>
   </form>
   <?php if ($s['id']): ?>
-  <form method="post" action="/admin/schools/<?= (int) $s['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this school?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete school</button></form>
+<?php if (can('delete')): ?>  <form method="post" action="/admin/schools/<?= (int) $s['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this school?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete school</button></form><?php endif; ?>
   <?php endif; ?>
 </section></div>

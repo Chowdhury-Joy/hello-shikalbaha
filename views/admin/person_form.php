@@ -13,6 +13,6 @@
     <div><button class="btn" type="submit">Save</button></div>
   </form>
   <?php if ($p['id']): ?>
-  <form method="post" action="/admin/people/<?= (int) $p['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this person and their photo?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete</button></form>
+<?php if (can('delete')): ?>  <form method="post" action="/admin/people/<?= (int) $p['id'] ?>/delete" class="mt-6" onsubmit="return confirm('Delete this person and their photo?')"><?= csrf_field() ?><button class="btn" data-variant="destructive" data-size="sm" type="submit">Delete</button></form><?php endif; ?>
   <?php endif; ?>
 </section></div>

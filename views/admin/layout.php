@@ -19,6 +19,12 @@ $groups = [
     'Website content' => ['mosques' => ['Mosques', '/admin/mosques'], 'schools' => ['Schools', '/admin/schools'], 'people' => ['People', '/admin/people'], 'settings' => ['Settings', '/admin/settings']],
     'Access' => ['users' => ['Admins', '/admin/users'], 'account' => ['My password', '/admin/account']],
 ];
+// Hide what this role cannot open.
+foreach (['alerts' => 'Inbox', 'settings' => 'Website content', 'users' => 'Access'] as $k => $g) {
+    if ($user && !can($k, $user)) {
+        unset($groups[$g][$k]);
+    }
+}
 $flash = flash();
 ?><!doctype html>
 <html lang="en">
@@ -38,7 +44,7 @@ $flash = flash();
     <header>
       <a href="/admin" class="flex items-center gap-2 px-2 py-1.5">
         <img src="/logo-128.webp" alt="" width="32" height="32" class="rounded-full">
-        <span class="grid leading-tight"><b class="text-sm">Hello Shikalbaha</b><span class="text-xs text-muted-foreground">Admin</span></span>
+        <span class="grid leading-tight"><b class="text-sm">Hello Shikalbaha</b><span class="text-xs text-muted-foreground"><?= e(ADMIN_ROLES[$user['role']] ?? 'Admin') ?></span></span>
       </a>
     </header>
     <section class="scrollbar">

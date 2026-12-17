@@ -41,7 +41,7 @@ function admin_user(): ?array
     admin_session();
     $id = (int) ($_SESSION['admin_id'] ?? 0);
     if ($id > 0 && (time() - (int) ($_SESSION['seen'] ?? 0)) < 43200) {
-        $u = q_one('SELECT id, name, email FROM admins WHERE id = ? AND is_active = 1', [$id]);
+        $u = q_one('SELECT id, name, email, role FROM admins WHERE id = ? AND is_active = 1', [$id]);
         if ($u) {
             $_SESSION['seen'] = time();
             $user = $u;
@@ -57,6 +57,47 @@ function require_admin(): array
         redirect('/admin/login');
     }
     return $u;
+}
+
+/* ---------- Roles ---------- */
+
+const ADMIN_ROLES = ['super_admin' => 'Super-admin', 'client_admin' => 'Client admin', 'editor' => 'Editor'];
+
+// What each role may do beyond editing content. Editors get none of these.
+const ROLE_PERMISSIONS = [
+    'super_admin' => ['delete', 'alerts', 'settings', 'users'],
+    'client_admin' => ['delete', 'alerts', 'settings', 'users'],
+    'editor' => [],
+];
+
+function can(string $perm, ?array $u = null): bool
+{
+    $u = $u ?? admin_user();
+    return $u !== null && in_array($perm, ROLE_PERMISSIONS[$u['role'] ?? ''] ?? [], true);
+}
+
+// Roles this admin may add, change, or turn on and off: super-admins manage every
+// role, client admins manage editors only.
+function manageable_roles(array $u): array
+{
+    return match ($u['role'] ?? '') {
+        'super_admin' => array_keys(ADMIN_ROLES),
+        'client_admin' => ['editor'],
+        default => [],
+    };
+}
+
+function require_can(string $perm): void
+{
+    if (!can($perm)) {
+        admin_forbidden();
+    }
+}
+
+function admin_forbidden(): never
+{
+    http_response_code(403);
+    admin_render('forbidden', ['nav' => '']);
 }
 
 function csrf_token(): string
@@ -157,6 +198,12 @@ function admin_dispatch(string $path): never
     if (preg_match('#^/admin/stories/(\d+)(/delete)?$#', $path, $x) && $m === 'POST') {
         empty($x[2]) ? admin_story_update((int) $x[1]) : admin_delete_row('stories', (int) $x[1], '/admin/stories');
     }
+    if (str_starts_with($path, '/admin/alerts')) {
+        require_can('alerts');
+    }
+    if (preg_match('#/delete$#', $path)) {
+        require_can('delete');
+    }
     if ($path === '/admin/alerts') {
         admin_alerts();
     }
@@ -181,9 +228,11 @@ function admin_dispatch(string $path): never
         }
     }
     if ($path === '/admin/settings') {
+        require_can('settings');
         admin_settings();
     }
     if ($path === '/admin/users') {
+        require_can('users');
         admin_users($user);
     }
     if ($path === '/admin/account') {
@@ -212,8 +261,8 @@ function admin_setup(): never
             if ($err) {
                 $error = $err;
             } else {
-                q('INSERT INTO admins (name, email, password_hash) VALUES (?, ?, ?)', [post('name', 120), strtolower(post('email', 190)), password_hash((string) $_POST['password'], PASSWORD_DEFAULT)]);
-                flash('Admin account created. Sign in now.');
+                q('INSERT INTO admins (name, email, password_hash, role) VALUES (?, ?, ?, ?)', [post('name', 120), strtolower(post('email', 190)), password_hash((string) $_POST['password'], PASSWORD_DEFAULT), 'super_admin']);
+                flash('Super-admin account created. Sign in now.');
                 redirect('/admin/login');
             }
         }
@@ -419,6 +468,7 @@ function admin_delete_row(string $table, int $id, string $back): never
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         not_found();
     }
+    require_can('delete');
     $allowed = ['problems', 'stories', 'alert_signups', 'mosques', 'schools', 'people'];
     if (!in_array($table, $allowed, true)) {
         not_found();
@@ -612,28 +662,44 @@ function admin_settings(): never
 
 function admin_users(array $me): never
 {
+    $mine = manageable_roles($me);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string) ($_POST['action'] ?? '');
         if ($action === 'add') {
-            $err = admin_validate_new_user(post('name', 120), post('email', 190), (string) ($_POST['password'] ?? ''));
+            $role = (string) ($_POST['role'] ?? '');
+            $err = in_array($role, $mine, true) ? admin_validate_new_user(post('name', 120), post('email', 190), (string) ($_POST['password'] ?? '')) : 'You cannot add that kind of account.';
             if ($err) {
                 flash($err, 'error');
             } else {
-                q('INSERT INTO admins (name, email, password_hash) VALUES (?, ?, ?)', [post('name', 120), strtolower(post('email', 190)), password_hash((string) $_POST['password'], PASSWORD_DEFAULT)]);
-                flash('Admin added. Give them their password in person.');
+                q('INSERT INTO admins (name, email, password_hash, role) VALUES (?, ?, ?, ?)', [post('name', 120), strtolower(post('email', 190)), password_hash((string) $_POST['password'], PASSWORD_DEFAULT), $role]);
+                flash(ADMIN_ROLES[$role] . ' added. Give them their password in person.');
             }
-        } elseif ($action === 'toggle') {
+        } elseif ($action === 'toggle' || $action === 'role') {
             $id = (int) ($_POST['id'] ?? 0);
-            if ($id === (int) $me['id']) {
-                flash('You cannot turn off your own account.', 'error');
-            } else {
+            $target = q_one('SELECT id, role, is_active FROM admins WHERE id = ?', [$id]);
+            $newRole = (string) ($_POST['role'] ?? '');
+            if (!$target) {
+                flash('That account no longer exists.', 'error');
+            } elseif ($id === (int) $me['id']) {
+                flash('You cannot change your own account here.', 'error');
+            } elseif (!in_array($target['role'], $mine, true) || ($action === 'role' && !in_array($newRole, $mine, true))) {
+                flash('You cannot change that account.', 'error');
+            } elseif ($target['role'] === 'super_admin' && (int) $target['is_active'] === 1
+                && ($action === 'toggle' || $newRole !== 'super_admin')
+                && (int) q_val("SELECT COUNT(*) FROM admins WHERE role = 'super_admin' AND is_active = 1") <= 1) {
+                flash('There must always be at least one active super-admin.', 'error');
+            } elseif ($action === 'toggle') {
                 q('UPDATE admins SET is_active = 1 - is_active WHERE id = ?', [$id]);
                 flash('Updated.');
+            } else {
+                q('UPDATE admins SET role = ? WHERE id = ?', [$newRole, $id]);
+                flash('Role changed to ' . ADMIN_ROLES[$newRole] . '.');
             }
         }
         redirect('/admin/users');
     }
-    admin_render('users', ['rows' => q_all('SELECT id, name, email, is_active, last_login_at, created_at FROM admins ORDER BY id'), 'me' => $me, 'nav' => 'users']);
+    $rows = q_all("SELECT id, name, email, role, is_active, last_login_at, created_at FROM admins ORDER BY FIELD(role, 'super_admin', 'client_admin', 'editor'), id");
+    admin_render('users', ['rows' => $rows, 'me' => $me, 'mine' => $mine, 'nav' => 'users']);
 }
 
 function admin_account(array $me): never

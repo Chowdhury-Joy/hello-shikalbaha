@@ -24,7 +24,7 @@
           <?php if ($s['status'] !== 'archived'): ?><button class="btn" data-size="sm" data-variant="outline" name="status" value="archived" type="submit">Archive</button><?php else: ?><button class="btn" data-size="sm" data-variant="outline" name="status" value="read" type="submit">Back to inbox</button><?php endif; ?>
         </div>
       </form>
-      <form method="post" action="/admin/stories/<?= (int) $s['id'] ?>/delete" onsubmit="return confirm('Delete this story for good?')"><?= csrf_field() ?><button class="btn" data-size="sm" data-variant="ghost" type="submit">Delete</button></form>
+<?php if (can('delete')): ?>      <form method="post" action="/admin/stories/<?= (int) $s['id'] ?>/delete" onsubmit="return confirm('Delete this story for good?')"><?= csrf_field() ?><button class="btn" data-size="sm" data-variant="ghost" type="submit">Delete</button></form><?php endif; ?>
     </section>
   </div>
 <?php endforeach; ?>
