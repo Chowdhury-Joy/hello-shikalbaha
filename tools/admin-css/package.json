@@ -1,0 +1,12 @@
+{
+  "name": "hello-shikalbaha-admin-css",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i admin.src.css -o ../../public/admin-assets/admin.css --minify && cp node_modules/basecoat-css/dist/js/all.min.js ../../public/admin-assets/basecoat.min.js"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "basecoat-css": "1.4.6",
+    "tailwindcss": "^4.1.0"
+  }
+}
