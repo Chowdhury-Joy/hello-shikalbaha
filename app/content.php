@@ -70,3 +70,103 @@ function count_view(string $path): void
         error_log('count_view: ' . $e->getMessage());
     }
 }
+
+/* ---------- News ---------- */
+
+/** Published news, newest first. */
+function news_list(int $limit = 50, int $offset = 0): array
+{
+    try {
+        return q_all('SELECT * FROM news WHERE is_published = 1 AND published_at <= NOW() ORDER BY published_at DESC, id DESC LIMIT ' . (int) $limit . ' OFFSET ' . (int) $offset);
+    } catch (Throwable $e) {
+        error_log('news_list: ' . $e->getMessage());
+        return [];
+    }
+}
+
+function news_count(): int
+{
+    try {
+        return (int) q_val('SELECT COUNT(*) FROM news WHERE is_published = 1 AND published_at <= NOW()');
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** Public address of a post: /news/12 or /news/12-some-slug. */
+function news_path(array $n): string
+{
+    return '/news/' . (int) $n['id'] . (!empty($n['slug']) ? '-' . $n['slug'] : '');
+}
+
+/** Lower-case ASCII slug from admin input, or ''. */
+function make_slug(string $s): string
+{
+    $s = strtolower(trim($s));
+    $s = (string) preg_replace('/[^a-z0-9]+/', '-', $s);
+    return substr(trim($s, '-'), 0, 100);
+}
+
+function news_photo_path(string $file): string
+{
+    return upload_dir('news') . '/' . basename($file);
+}
+
+/** Plain text with blank lines between paragraphs -> safe HTML paragraphs. */
+function text_paragraphs(?string $text): string
+{
+    $out = '';
+    foreach (preg_split('/\R{2,}/u', trim((string) $text)) ?: [] as $para) {
+        if (trim($para) !== '') {
+            $out .= '<p>' . nl2br(e(trim($para)), false) . "</p>\n";
+        }
+    }
+    return $out;
+}
+
+/** 2026-12-21 10:00:00 -> ২১ ডিসেম্বর ২০২৬ */
+function bn_date(?string $sql): string
+{
+    $t = $sql ? strtotime($sql) : false;
+    if (!$t) {
+        return '';
+    }
+    $months = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+    return bn(date('j', $t)) . ' ' . $months[(int) date('n', $t) - 1] . ' ' . bn(date('Y', $t));
+}
+
+/* ---------- Phone numbers ---------- */
+
+/** Active numbers grouped: ['national' => [...], 'local' => [...]]. */
+function phone_numbers_grouped(bool $activeOnly = true): array
+{
+    $out = ['local' => [], 'national' => []];
+    try {
+        foreach (q_all('SELECT * FROM phone_numbers' . ($activeOnly ? ' WHERE is_active = 1' : '') . ' ORDER BY sort_order, id') as $r) {
+            $out[$r['group_name'] === 'national' ? 'national' : 'local'][] = $r;
+        }
+    } catch (Throwable $e) {
+        error_log('phone_numbers: ' . $e->getMessage());
+    }
+    return $out;
+}
+
+/** tel: link target for any number: short hotlines stay as they are, mobiles get +88. */
+function tel_href(string $number): string
+{
+    $d = preg_replace('/[^\d+]/', '', ascii_digits($number));
+    if (bd_mobile($d)) {
+        return phone_tel((string) bd_mobile($d));
+    }
+    return $d;
+}
+
+/** Number as shown on the page, in Bangla digits. */
+function number_display(string $number): string
+{
+    $d = preg_replace('/[^\d+]/', '', ascii_digits($number));
+    if ($m = bd_mobile($d)) {
+        return phone_display($m);
+    }
+    return bn($number);
+}

@@ -18,6 +18,14 @@ header('X-Content-Type-Options: nosniff');
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = '/' . ltrim(rawurldecode($path), '/');
 
+// One address for search engines: www.helloshikalbaha.com -> helloshikalbaha.com.
+$baseHost = strtolower((string) parse_url((string) config('base_url', ''), PHP_URL_HOST));
+$reqHost = strtolower(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+if ($baseHost !== '' && $reqHost === 'www.' . $baseHost && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    redirect(rtrim(base_url(''), '/') . (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/') . ($qs !== '' ? '?' . $qs : ''), 301);
+}
+
 try {
     if ($path === '/api/form') {
         api_form();
@@ -30,6 +38,12 @@ try {
     }
     if (preg_match('#^/media/person/([^/]+)$#', $path, $m)) {
         media_person($m[1]);
+    }
+    if (preg_match('#^/media/news/([^/]+)$#', $path, $m)) {
+        media_news($m[1]);
+    }
+    if (preg_match('#^/news/(\d+)(?:-([a-z0-9-]*))?/?$#', $path, $m)) {
+        news_page((int) $m[1], $m[2] ?? '');
     }
     if ($path === '/sitemap.xml') {
         header('Content-Type: application/xml; charset=utf-8');
