@@ -122,3 +122,48 @@ function media_person(string $file): never
     }
     send_jpeg(person_photo_path($file), true);
 }
+
+function media_news(string $file): never
+{
+    if (!preg_match('/^[a-f0-9]{16,40}\.jpg$/', $file)) {
+        http_response_code(404);
+        exit;
+    }
+    send_jpeg(news_photo_path($file), true);
+}
+
+/** One news post. Wrong or missing slug -> 301 to the right address. */
+function news_page(int $id, string $slug): never
+{
+    $n = q_one('SELECT * FROM news WHERE id = ? AND is_published = 1 AND published_at <= NOW()', [$id]);
+    if (!$n) {
+        not_found();
+    }
+    if ($slug !== (string) ($n['slug'] ?? '')) {
+        redirect(news_path($n), 301);
+    }
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET' && $_SERVER['REQUEST_METHOD'] !== 'HEAD') {
+        http_response_code(405);
+        exit;
+    }
+    $desc = trim((string) ($n['summary'] ?: mb_substr(preg_replace('/\s+/u', ' ', (string) $n['body']), 0, 155)));
+    $meta = [
+        'title' => $n['title'] . ' | হ্যালো শিকলবাহা',
+        'description' => $desc,
+        'canonical' => news_path($n),
+        'nav' => 'news',
+        'article' => [
+            'published' => date('c', strtotime((string) $n['published_at']) ?: time()),
+            'modified' => date('c', strtotime((string) max($n['published_at'], $n['updated_at'])) ?: time()),
+        ],
+    ];
+    if (!empty($n['photo'])) {
+        $meta['image'] = 'media/news/' . $n['photo'];
+        $meta['image_alt'] = $n['photo_alt'] ?: $n['title'];
+        $meta['image_size_unknown'] = true;
+    }
+    count_view('news/' . $id);
+    header('Content-Type: text/html; charset=utf-8');
+    echo render_page('news', ['article' => $n, 'meta' => $meta]);
+    exit;
+}

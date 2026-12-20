@@ -227,9 +227,31 @@ function admin_dispatch(string $path): never
             ('admin_' . rtrim($t === 'people' ? 'person' : $t, 's') . '_form')($x[1] === 'new' ? null : (int) $x[1]);
         }
     }
+    if ($path === '/admin/news') {
+        admin_news();
+    }
+    if (preg_match('#^/admin/news/(new|\d+)(/delete)?$#', $path, $x)) {
+        if (!empty($x[2])) {
+            admin_delete_row('news', (int) $x[1], '/admin/news');
+        }
+        admin_news_form($x[1] === 'new' ? null : (int) $x[1]);
+    }
+    if ($path === '/admin/numbers') {
+        admin_numbers();
+    }
+    if (preg_match('#^/admin/numbers/(new|\d+)(/delete)?$#', $path, $x)) {
+        if (!empty($x[2])) {
+            admin_delete_row('phone_numbers', (int) $x[1], '/admin/numbers');
+        }
+        admin_number_form($x[1] === 'new' ? null : (int) $x[1]);
+    }
     if ($path === '/admin/settings') {
         require_can('settings');
         admin_settings();
+    }
+    if ($path === '/admin/seo') {
+        require_can('settings');
+        admin_seo();
     }
     if ($path === '/admin/users') {
         require_can('users');
@@ -469,7 +491,7 @@ function admin_delete_row(string $table, int $id, string $back): never
         not_found();
     }
     require_can('delete');
-    $allowed = ['problems', 'stories', 'alert_signups', 'mosques', 'schools', 'people'];
+    $allowed = ['problems', 'stories', 'alert_signups', 'mosques', 'schools', 'people', 'news', 'phone_numbers'];
     if (!in_array($table, $allowed, true)) {
         not_found();
     }
@@ -481,6 +503,12 @@ function admin_delete_row(string $table, int $id, string $back): never
         $photo = q_val('SELECT photo FROM people WHERE id = ?', [$id]);
         if ($photo) {
             @unlink(person_photo_path((string) $photo));
+        }
+    }
+    if ($table === 'news') {
+        $photo = q_val('SELECT photo FROM news WHERE id = ?', [$id]);
+        if ($photo) {
+            @unlink(news_photo_path((string) $photo));
         }
     }
     q("DELETE FROM `$table` WHERE id = ?", [$id]);
@@ -530,6 +558,7 @@ function admin_mosque_form(?int $id): never
                 $id, $role, $cname, $phone ?: null, clean_text($_POST['c_note'][$i] ?? '', 120) ?: null, ($i + 1) * 10,
             ]);
         }
+        q('UPDATE mosques SET updated_at = NOW() WHERE id = ?', [$id]); // contacts changed: keep the sitemap date right
         flash('Mosque saved.');
         redirect('/admin/mosques#ward-' . $ward);
     }
@@ -625,6 +654,9 @@ const SETTING_FIELDS = [
     'whatsapp_number' => ['WhatsApp number', 'International format, e.g. 8801711223344. Empty = the WhatsApp button stays hidden.'],
     'credit_label' => ['Credit banner label', 'Small text on the floating credit banner.'],
     'credit_name' => ['Credit banner name', 'Empty = no credit banner.'],
+    'up_office_address' => ['Union Parishad office address', 'Shown on the ইউনিয়ন সেবা page. Empty = placeholder text.'],
+    'up_office_phone' => ['Union Parishad office phone', 'Shown on the ইউনিয়ন সেবা page. Empty = placeholder text.'],
+    'up_office_hours' => ['Union Parishad office hours', 'In Bangla, e.g. শনি–বৃহস্পতি, সকাল ৯টা–বিকেল ৫টা. Empty = placeholder text.'],
 ];
 
 function admin_settings(): never
@@ -656,6 +688,123 @@ function admin_settings(): never
         $values[$k] = settings()[$k] ?? '';
     }
     admin_render('settings', ['values' => $values, 'fields' => SETTING_FIELDS, 'nav' => 'settings']);
+}
+
+/* ---------- SEO ---------- */
+
+function admin_seo(): never
+{
+    $pages = seo_editable_pages();
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        foreach (['google_site_verification', 'bing_site_verification'] as $k) {
+            $v = post($k, 200);
+            // People often paste the whole tag; keep only the code.
+            if (preg_match('/content=["\']([^"\']+)["\']/', $v, $m)) {
+                $v = $m[1];
+            }
+            save_setting($k, preg_replace('/[^A-Za-z0-9_\-]/', '', $v));
+        }
+        foreach (array_keys($pages) as $k) {
+            save_setting('seo_title_' . $k, post('seo_title_' . $k, 120));
+            save_setting('seo_desc_' . $k, post('seo_desc_' . $k, 300));
+        }
+        flash('Saved. Google picks up new titles the next time it visits each page.');
+        redirect('/admin/seo');
+    }
+    $defaults = site_pages();
+    admin_render('seo', ['pages' => $pages, 'defaults' => $defaults, 'nav' => 'seo']);
+}
+
+/* ---------- News ---------- */
+
+function admin_news(): never
+{
+    $rows = q_all('SELECT id, slug, title, is_published, published_at, updated_at FROM news ORDER BY COALESCE(published_at, created_at) DESC, id DESC LIMIT 500');
+    admin_render('news', ['rows' => $rows, 'nav' => 'news']);
+}
+
+function admin_news_form(?int $id): never
+{
+    $n = $id ? q_one('SELECT * FROM news WHERE id = ?', [$id]) : ['id' => null, 'slug' => '', 'title' => '', 'summary' => '', 'body' => '', 'photo' => null, 'photo_alt' => '', 'is_published' => 0, 'published_at' => null];
+    if (!$n) {
+        not_found();
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $back = $id ? "/admin/news/$id" : '/admin/news/new';
+        $title = post('title', 255);
+        if ($title === '') {
+            flash('Enter a headline.', 'error');
+            redirect($back);
+        }
+        $photo = $n['photo'];
+        $upload = $_FILES['photo'] ?? null;
+        if ($upload && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $jpeg = image_from_upload($upload, 1600);
+            if ($jpeg === null) {
+                flash('That photo could not be read. Use a JPG or PNG under 8 MB.', 'error');
+                redirect($back);
+            }
+            $new = bin2hex(random_bytes(12)) . '.jpg';
+            file_put_contents(news_photo_path($new), $jpeg);
+            if ($photo) {
+                @unlink(news_photo_path($photo));
+            }
+            $photo = $new;
+        } elseif (!empty($_POST['remove_photo']) && $photo) {
+            @unlink(news_photo_path($photo));
+            $photo = null;
+        }
+        $publish = !empty($_POST['is_published']) ? 1 : 0;
+        $date = trim((string) ($_POST['published_at'] ?? ''));
+        $publishedAt = $date !== '' && strtotime($date) ? date('Y-m-d H:i:s', strtotime($date)) : null;
+        if ($publish && !$publishedAt) {
+            $publishedAt = $n['published_at'] ?: now_sql();
+        }
+        $vals = [make_slug(post('slug', 120)) ?: null, $title, post('summary', 500) ?: null, post('body', 60000) ?: null, $photo, post('photo_alt', 255) ?: null, $publish, $publishedAt];
+        if ($id) {
+            q('UPDATE news SET slug = ?, title = ?, summary = ?, body = ?, photo = ?, photo_alt = ?, is_published = ?, published_at = ? WHERE id = ?', [...$vals, $id]);
+        } else {
+            q('INSERT INTO news (slug, title, summary, body, photo, photo_alt, is_published, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', $vals);
+            $id = (int) db()->lastInsertId();
+        }
+        flash($publish ? 'Saved and on the website.' : 'Saved as a draft. It is not on the website yet.');
+        redirect("/admin/news/$id");
+    }
+    admin_render('news_form', ['n' => $n, 'nav' => 'news']);
+}
+
+/* ---------- Phone numbers ---------- */
+
+function admin_numbers(): never
+{
+    admin_render('numbers', ['groups' => phone_numbers_grouped(false), 'nav' => 'numbers']);
+}
+
+function admin_number_form(?int $id): never
+{
+    $r = $id ? q_one('SELECT * FROM phone_numbers WHERE id = ?', [$id]) : ['id' => null, 'group_name' => 'local', 'name' => '', 'number' => '', 'note' => '', 'sort_order' => 100, 'is_active' => 1];
+    if (!$r) {
+        not_found();
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $back = $id ? "/admin/numbers/$id" : '/admin/numbers/new';
+        $name = post('name', 190);
+        $number = preg_replace('/[^\d+]/', '', ascii_digits(post('number', 30)));
+        if ($name === '' || $number === '') {
+            flash('Enter both the name and the number.', 'error');
+            redirect($back);
+        }
+        $number = bd_mobile($number) ?? $number;
+        $vals = [($_POST['group_name'] ?? '') === 'national' ? 'national' : 'local', $name, $number, post('note', 255) ?: null, (int) ($_POST['sort_order'] ?? 0), !empty($_POST['is_active']) ? 1 : 0];
+        if ($id) {
+            q('UPDATE phone_numbers SET group_name = ?, name = ?, number = ?, note = ?, sort_order = ?, is_active = ? WHERE id = ?', [...$vals, $id]);
+        } else {
+            q('INSERT INTO phone_numbers (group_name, name, number, note, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?)', $vals);
+        }
+        flash('Number saved.');
+        redirect('/admin/numbers');
+    }
+    admin_render('number_form', ['r' => $r, 'nav' => 'numbers']);
 }
 
 /* ---------- Admin users ---------- */

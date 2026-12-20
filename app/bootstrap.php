@@ -26,5 +26,6 @@ require HS_ROOT . '/app/db.php';
 require HS_ROOT . '/app/images.php';
 require HS_ROOT . '/app/content.php';
 require HS_ROOT . '/app/site.php';
+require HS_ROOT . '/app/seo.php';
 require HS_ROOT . '/app/api.php';
 require HS_ROOT . '/app/admin.php';

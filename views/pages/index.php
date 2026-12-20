@@ -208,6 +208,19 @@
         </section>
 
 
+        <section class="page s sec-cream-c quick" aria-labelledby="quick-h">
+            <div class="wrap sec">
+                <h2 class="dp h2 rv" id="quick-h">দরকারি তথ্য</h2>
+                <div class="cards">
+                    <a class="hc" href="/numbers.html"><div class="lbl">৯৯৯ থেকে স্থানীয় নম্বর</div><h3 class="dp t-h3 mt-6">জরুরি ফোন নম্বর</h3></a>
+                    <a class="hc" href="/services.html"><div class="lbl">জন্ম নিবন্ধন, সনদ, ট্রেড লাইসেন্স</div><h3 class="dp t-h3 mt-6">ইউনিয়ন পরিষদের সেবা</h3></a>
+                    <a class="hc" href="/mosques.html"><div class="lbl">ওয়ার্ডভিত্তিক তালিকা</div><h3 class="dp t-h3 mt-6">মসজিদ ও ইমামের নম্বর</h3></a>
+                    <a class="hc" href="/news.html"><div class="lbl">স্থানীয় নোটিশ ও ঘোষণা</div><h3 class="dp t-h3 mt-6">শিকলবাহার খবর</h3></a>
+                </div>
+            </div>
+        </section>
+
+
         <section class="page p8 s" id="contact">
             <div class="wrap sec">
                 <img class="path rv" src="/img/path-man-1600.jpg"

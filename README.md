@@ -6,13 +6,14 @@ The public pages are the same as the earlier static version of this repo, now se
 
 ## What it does
 
-- **Public site**: all 11 pages (`/`, `/about.html`, `/mosques.html` …). Old `.html` links keep working.
+- **Public site**: all pages (`/`, `/about.html`, `/mosques.html` …), plus `/services.html` (Union Parishad services), `/numbers.html` (phone numbers from the database) and `/news.html` with posts at `/news/{id}`. Old `.html` links keep working.
+- **SEO**: titles and descriptions per page (built in, changeable in admin → SEO), canonical links, Open Graph and Twitter tags, JSON-LD (site, organisation, place, breadcrumbs, mosque and school lists, news articles), `/sitemap.xml` with dates taken from the database, `/robots.txt`, a Google/Bing verification tag setting, and a 301 from `www.` to the main address.
 - **Forms** go to `/api/form` and are stored in MySQL (they used to go to a Google Sheet):
   - missing child alert sign-ups (Bangladeshi mobile numbers, no duplicates)
   - "tell your story" (contact page and the quick form on the home page)
   - problem reports with a photo
 - **Problems gallery** (`/problems.html`): a report shows publicly only after an admin marks it fixed, adds an after photo, writes the public text and ticks "show on website".
-- **Admin** at `/admin` (Basecoat UI): dashboard with page views, problems, stories, alert sign-ups (CSV export), mosques with their খতিব/ইমাম, schools, people, site settings (contact email and phone, Facebook link, WhatsApp number, credit banner), admins and password change.
+- **Admin** at `/admin` (Basecoat UI): dashboard with page views, problems, stories, alert sign-ups (CSV export), mosques with their খতিব/ইমাম, schools, people, news, phone numbers, SEO, site settings (contact email and phone, Facebook link, WhatsApp number, credit banner), admins and password change.
 - **Admin roles**: the account made at `/admin/setup` is a **super-admin** (everything). **Client admins** can do everything except add or change super-admins and client admins; they manage editors. **Editors** edit content and problems only: no deleting, no alert phone numbers, no settings, no admins. Nobody can change or switch off their own account, and one active super-admin always remains.
 
 ## Layout
